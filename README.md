@@ -82,6 +82,39 @@ python3 run_pipeline.py --db data/plates.csv     # check against my list
 python3 run_pipeline.py --corner tl              # tr (default), tl, br, bl
 ```
 
+## The web page: pick a photo from the gallery
+
+https://aminkhaled992.github.io/egyptian-plate-reader/
+
+Open it on a phone, tap "اختار من المعرض" (pick from the gallery) or "صوّر
+العربية" (take a photo), and the page finds the plate, puts the crop in the
+corner of the photo with the number under it, and answers whether that number
+is in your list. The list is typed into the page and kept in the browser's
+local storage, on that device only.
+
+* The page runs entirely on the device: nothing is uploaded, and the photo never
+  leaves the phone.
+* The photo is processed at its own resolution (up to 4096 px on the long side
+  for the canvas), and the plate crop in the corner comes from that same
+  full-resolution pass, so it is not a blurry thumbnail. "تنزيل الصورة" saves
+  the result as a PNG, lossless.
+* Same network as the Python pipeline: `docs/model.json` is exported from
+  `models/glyph_cnn_ealpr.npz` by `scripts/export_web_model.py`, and
+  `docs/anpr.js` is a port of the detection, segmentation and reading stages.
+
+The port is not line-for-line: it uses image moments instead of contours for
+the plate rectangle, and a rotation instead of a full perspective warp. On the
+14 sample photos it locates the plate in 13 of 14 and reads one number exactly,
+against 12 of 14 and zero exactly for the Python version. The readings differ
+between the two on several photos, so the page is not a copy of the command
+line result.
+
+Run it locally:
+
+```bash
+cd docs && python3 -m http.server 8000    # then open http://localhost:8000/
+```
+
 ## The classifier
 
 `anpr/cnn.py` is a small convolutional network written in numpy, with no deep

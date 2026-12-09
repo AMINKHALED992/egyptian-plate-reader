@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12202b">
+<title>قارئ لوحات السيارات المصرية</title>
+<style>
+  :root {
+    --ink: #12202b;
+    --muted: #5d6f7c;
+    --bg: #f2f5f7;
+    --card: #ffffff;
+    --line: #dde5ea;
+    --blue: #1b5f8a;
+    --blue-soft: #e6f0f6;
+    --ok: #1f7a4d;
+    --ok-soft: #e7f4ec;
+    --bad: #a33a2b;
+    --bad-soft: #fbeae6;
+    --warn: #8a5a00;
+    --warn-soft: #fdf1dc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased;
+    padding: 18px 16px 56px;
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  header { padding: 6px 2px 14px; }
+  h1 { font-size: 1.45rem; line-height: 1.3; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+  .picker {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 12px; display: grid; gap: 10px; grid-template-columns: 1fr 1fr;
+  }
+  .btn {
+    appearance: none; border: 0; border-radius: 12px; padding: 14px 10px; font-size: 1rem;
+    font-weight: 600; cursor: pointer; text-align: center; display: block; width: 100%;
+    background: var(--blue); color: #fff; font-family: inherit;
+  }
+  .btn.secondary { background: var(--blue-soft); color: var(--blue); }
+  .btn:disabled { opacity: .55; }
+  .btn input { display: none; }
+  .status { margin: 12px 2px 0; font-size: 0.88rem; color: var(--muted); min-height: 1.3em; }
+  .status.error { color: var(--bad); }
+  .card {
+    margin-top: 14px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; padding: 14px 14px 16px;
+  }
+  .card.hidden { display: none; }
+  .card.ok { border-color: #bcdcc7; }
+  .card.bad { border-color: #f0c8bf; }
+  .card.warn { border-color: #ecd39a; }
+  .eyebrow { font-size: 0.76rem; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+  .read { font-size: 1.9rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .verdict { font-size: 1.05rem; font-weight: 600; margin: 4px 0 0; }
+  .verdict.ok { color: var(--ok); }
+  .verdict.bad { color: var(--bad); }
+  .verdict.warn { color: var(--warn); }
+  .meta { font-size: 0.82rem; color: var(--muted); margin: 8px 0 0; }
+  canvas { width: 100%; height: auto; border-radius: 10px; display: block; }
+  #preview-wrap { padding: 8px; }
+  .plate-row { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+  #plate-canvas { width: 46%; border: 1px solid var(--line); border-radius: 8px; }
+  .plate-row p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+  label.lbl { display: block; font-size: 0.9rem; font-weight: 600; margin: 0 0 6px; }
+  textarea {
+    width: 100%; min-height: 96px; resize: vertical; font: inherit; font-size: 0.95rem;
+    padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfd;
+    direction: ltr; text-align: left;
+  }
+  .hint { font-size: 0.82rem; color: var(--muted); margin: 6px 0 10px; }
+  .row { display: flex; gap: 10px; }
+  .row .btn { padding: 11px 10px; font-size: 0.95rem; }
+  footer { margin: 22px 2px 0; font-size: 0.8rem; color: var(--muted); line-height: 1.6; }
+  footer code { background: #e9eef2; padding: 1px 5px; border-radius: 5px; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>قارئ لوحات السيارات المصرية</h1>
+    <p class="sub">صوّر العربية أو اختار صورة من المعرض. البرنامج يلاقي اللوحة، يقصها ويحطها في ركن الصورة، ويقولك هل الرقم ده في بياناتك ولا لأ.</p>
+  </header>
+
+  <div class="picker">
+    <label class="btn">اختار من المعرض
+      <input id="gal" type="file" accept="image/*">
+    </label>
+    <label class="btn secondary">صوّر العربية
+      <input id="cam" type="file" accept="image/*" capture="environment">
+    </label>
+  </div>
+  <p class="status" id="status">جاهز.</p>
+
+  <div class="card hidden" id="preview-wrap">
+    <canvas id="out"></canvas>
+  </div>
+
+  <div class="card hidden" id="result">
+    <p class="eyebrow">الرقم المقروء</p>
+    <p class="read" id="read-text">-</p>
+    <p class="verdict" id="verdict-text">-</p>
+    <div class="plate-row">
+      <canvas id="plate-canvas"></canvas>
+      <p>القصاصة اللي حطيتها في الركن، بنفس دقة الصورة الأصلية.</p>
+    </div>
+    <p class="meta" id="meta"></p>
+    <div class="row" style="margin-top:12px">
+      <button class="btn secondary" id="download" type="button">تنزيل الصورة بالحجم الكامل</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="lbl" for="list">بياناتك: أرقام اللوحات اللي تخصك</label>
+    <p class="hint">رقم في كل سطر. الأرقام العربية أو الإنجليزية كلها مقبولة (٩٠٩٣٣ زي 90933). القايمة بتتخزن على جهازك بس.</p>
+    <textarea id="list" placeholder="90933&#10;2796"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn secondary" id="save-list" type="button">احفظ القايمة</button>
+    </div>
+    <p class="meta" id="list-meta"></p>
+  </div>
+
+  <footer>
+    البرنامج بيشتغل كله على جهازك، ومفيش صور بتطلع منه. الصورة بتتعالج بحجمها الأصلي، والقصاصة اللي في الركن من نفس دقة الصورة.
+    القراءة تجريبية: ممكن يغلط في رقم، ولو الرقم قريب من رقم عندك البرنامج بيقولك.
+  </footer>
+</main>
+<script src="anpr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
