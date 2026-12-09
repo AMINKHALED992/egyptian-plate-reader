@@ -18,7 +18,10 @@ For each input image the program
 3. cuts the plate into single characters,
 4. reads the number with a small CNN trained on real glyph crops (a template
    matcher and a synthetic-data CNN are kept for comparison),
-5. writes an annotated image, the cropped plate, a glyph strip and a JSON result.
+5. puts the cropped plate in the corner of the photo with the number under it,
+6. checks that number against a list of plates you keep, and says whether it is
+   one of yours (or that there is no list yet),
+7. writes an annotated image, the cropped plate, a glyph strip and a JSON result.
 
 ## Pipeline, stage by stage
 
@@ -34,7 +37,8 @@ For each input image the program
 | 7 segment | `anpr/segment.py` | upscale x2, CLAHE, median blur, Otsu, clear the frame, connected components, group into rows by vertical overlap, split merged blobs at vertical projection valleys, group into blocks by gaps | after rectification the characters are the only dark objects, so components work well |
 | 8 classify | `anpr/ocr.py` | three interchangeable classifiers: `EALPRCNNOCR` (default) runs the small numpy CNN trained on real labelled glyph crops, `CNNOCR` runs the same network trained on synthetic glyphs, `TemplateOCR` compares the glyph with 630 rendered templates by normalised cross correlation | the real-data CNN is the accurate one; the other two are kept so the report can compare them |
 | 9 read | `ocr.pick_number` | choose the block of 3 to 6 glyphs that scores best as digits (mean digit probability plus width and height regularity), then read every glyph of that block as the best digit | an Egyptian plate has one number block next to one letter block, and the circle ٥ has the same shape as the letter ه, so the block decides which one it is |
-| 10 annotate | `anpr/annotate.py` | draw the box, the warped plate, the read text and each glyph with its score | a result you can check by eye in one second |
+| 10 annotate | `anpr/annotate.py` | draw the box, the plate crop in a corner of the photo with the number and the verdict, then the warped plate, the read text and each glyph with its score | a result you can check by eye in one second |
+| 11 check | `anpr/platelist.py` | compare the read digits with the owner's list, exact match first, then entries one character away | "is this plate mine" is the question the photo is asked, and a one-character misread still points at the right entry |
 
 ## Install and run
 
@@ -69,6 +73,14 @@ python3 scripts/eval_plates.py --ocr ealpr --limit 40
 
 Options: `python3 run_pipeline.py --input mydir --output myout` and
 `--ocr ealpr|cnn|template` on the scripts to switch classifier.
+
+Three more flags belong to the plate list and the corner inset:
+
+```bash
+python3 run_pipeline.py --image car.jpg          # one photo instead of a folder
+python3 run_pipeline.py --db data/plates.csv     # check against my list
+python3 run_pipeline.py --corner tl              # tr (default), tl, br, bl
+```
 
 ## The classifier
 
@@ -178,15 +190,64 @@ classification: the character error rate is 57% while held-out glyph accuracy is
 96%, so segmentation on the low-resolution crops (about 120x60 px) is where the
 characters are lost.
 
+## Your own plate list: "is this plate one of mine?"
+
+Photograph a car, and the annotated image answers the question directly. The
+cropped plate sits in the corner of the photo (top right by default) with the
+number under it and one of four verdicts:
+
+| verdict | colour | meaning |
+|---|---|---|
+| `IN MY LIST` | green | the read number is in your list |
+| `NOT IN MY LIST` | red | the list was checked and the number is not in it |
+| `NOT IN LIST - CLOSE: 2796` | amber | no exact match, but one entry is one character away, so this is probably a misread of that plate |
+| `NO LIST YET` | grey | there is no list file, so nothing was checked |
+
+When the classifier is unsure about the reading (minimum glyph score under
+0.50), `NOT IN MY LIST` is shown as `NOT IN LIST - UNSURE READ`, and the JSON
+carries `min_score` beside the verdict.
+
+The list is any file you keep: a CSV exported from Excel, or a plain text file
+with one plate per line. `data/plates.csv` is read automatically when it
+exists; `--db path` points at any other file.
+
+```csv
+plate,owner,note
+90933,أمين,my own car
+2796,,the blue taxi
+```
+
+* Arabic-Indic digits and Latin digits are both accepted: `٩٠٩٣٣`, `90933` and
+  `90-933` are the same plate.
+* The plate column can be called `plate`, `plate_number`, `number`, `digits`,
+  `لوحة` or `رقم`; any extra columns (`owner`, `note`) are shown when the plate
+  matches.
+* Matching uses the number block only. The reader does not read the governorate
+  letters, so letters are shown when your list has them but are never required.
+* A reading the classifier is unsure about (minimum glyph score under 0.50) is
+  still shown, and the JSON records `min_score` next to the verdict, so a
+  verdict on a shaky reading is never presented as certain.
+
+`data/plates.example.csv` is a two-row sample. Copy it to `data/plates.csv` and
+replace the rows. `data/plates.csv` is in `.gitignore`, so a list you keep
+locally is not published when you push.
+
+![corner inset and list verdict](results/example_inset.png)
+
+In that example the list holds `2796` and the reader read `3796`: no exact
+match, but one digit away, so the image says `NOT IN LIST - CLOSE: 2796`
+instead of a bare "no".
+
 ## Output files
 
 For every input `X.jpg` in `outputs/`:
 
-* `X_annotated.png` - photo with the plate box, the warped plate, the read number and per-glyph scores
+* `X_annotated.png` - photo with the plate box and the plate crop in the corner with its verdict, then the warped plate, the read number and per-glyph scores
 * `X_plate.png` - the rectified plate
 * `X_glyphs.png` - every segmented glyph with its class and score (green = used in the number)
-* `X.json` - one row of the result table
-* `summary.csv` - all rows
+* `X.json` - the full result for that photo, including `list.state`,
+  `list.matches` and `list.near`
+* `summary.csv` - one row per photo for the whole run
 
 ## Results on the 14 sample photos (measured, not estimated)
 

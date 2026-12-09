@@ -3,3 +3,4 @@ __pycache__/
 outputs/
 EALPR/
 ../EALPR/
+data/plates.csv
