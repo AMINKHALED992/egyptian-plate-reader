@@ -1,0 +1,15 @@
+file,detected,read,gt,exact,chars_correct,gt_chars,min_score,detect_score,seconds
+2000s_License_plates_of_Sadat_City_MNF_Egypt.jpg,1,4001,90933,0,1,5,0.0,0.591,0.047
+Egypt_police_license_plate.jpg,1,211111,331716,0,2,6,0.003,0.921,0.066
+Egypte_huur_01.jpg,1,3296,2796,0,2,4,0.834,0.681,0.069
+Egypte_particulier_voertuig_01.jpg,1,,423,0,0,3,,0.777,0.052
+Egypte_particulier_voertuig_02.jpg,1,491255,5963,0,1,4,0.0,0.653,0.051
+Egypte_particulier_voertuig_03.jpg,1,,7367,0,0,4,,0.774,0.033
+Egypte_particulier_voertuig_05.jpg,1,785385,7853,0,4,4,0.0,0.688,0.069
+Egypte_taxi_01.jpg,1,6129,6179,0,3,4,0.975,0.905,0.066
+Egypte_taxi_03.jpg,0,,51964,0,0,5,,,
+El_Gouna_Egypt_November_2012_8181767744.jpg,0,,9736,0,0,4,,,
+License_plates_of_Egypt_1129a.jpg,1,,2212,0,0,4,,0.68,0.038
+License_plates_of_Egypt_1328.jpg,1,999,500,0,0,3,0.736,0.582,0.05
+License_plates_of_Sidi_Salem_City_KFS_Governorate.jpg,1,141311,100831,0,2,6,0.003,0.718,0.059
+Nasr_125.jpg,1,044080,,0,0,0,0.0,0.306,0.055
