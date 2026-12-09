@@ -13,6 +13,7 @@
     previewWrap: document.getElementById('preview-wrap'),
     result: document.getElementById('result'),
     readText: document.getElementById('read-text'),
+    unsure: document.getElementById('unsure-text'),
     verdictText: document.getElementById('verdict-text'),
     meta: document.getElementById('meta'),
     plateCanvas: document.getElementById('plate-canvas'),
@@ -116,9 +117,18 @@
     no_read: { text: 'مقدرتش أقرأ الرقم', cls: 'bad', colour: '#a33a2b' }
   };
 
+  var UNSURE = 0.55;   // below this the digits are marked as not certain
+  var GUESS = 0.15;    // below this the number is a guess, not a read
+
   function verdictOf(res, v) {
     var state = res.found ? (v.state || 'no_read') : 'no_plate';
     if (state === 'no_plate') return { text: 'مفيش لوحة واضحة في الصورة', cls: 'bad', colour: '#a33a2b' };
+    if (res.read && res.read.minScore < GUESS && state !== 'in_list') {
+      return { text: 'القراءة مش واضحة، فمش هقدر أقولك إنها في بياناتك ولا لأ', cls: 'bad', colour: '#a33a2b' };
+    }
+    if (res.read && (res.read.textLatin || '').length > 4 && state !== 'in_list') {
+      return { text: 'القراءة مش مؤكدة، فمش هقدر أقولك إنها في بياناتك ولا لأ', cls: 'bad', colour: '#a33a2b' };
+    }
     var info = VERDICTS[state] || VERDICTS.no_read;
     var out = { text: info.text, cls: info.cls, colour: info.colour };
     if (state === 'close' && v.near && v.near.length) out.text = info.text + ': ' + v.near[0].digits;
@@ -149,7 +159,7 @@
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
-      drawInset(ctx, res, verdict, W, H, unit);
+      drawInset(ctx, res, verdict, v, W, H, unit);
     }
     paintTexts(res, v, verdict);
     el.previewWrap.classList.remove('hidden');
@@ -169,7 +179,7 @@
   }
 
   /* The plate crop, in the corner of the photo, with the number and the verdict. */
-  function drawInset(ctx, res, verdict, W, H, unit) {
+  function drawInset(ctx, res, verdict, v, W, H, unit) {
     var crop = plateCanvas(res.plate);
     var pad = Math.round(6 * unit);
     var boxW = Math.round(Math.min(Math.max(W * 0.30, 140), W * 0.5));
@@ -185,8 +195,11 @@
     }
     var x0 = W - boxW - pad * 2, y0 = pad * 2;
     var number = res.read ? res.read.textLatin : '';
+    var shaky = !!(res.read && (res.read.minScore < UNSURE || (res.read.textLatin || '').length > 4));
+    if (res.read && res.read.minScore < GUESS) number = number + '?';
     var line = verdict.colour === '#1f7a4d' ? '#6bffa0'
       : (verdict.colour === '#a33a2b' ? '#ff9b8c' : '#ffd27a');
+    if (shaky) line = '#ffd27a';
 
     function fit(text, maxW, base, weight) {
       var size = base;
@@ -199,6 +212,9 @@
     }
 
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y0, boxW, boxH);
+    ctx.clip();
     ctx.fillStyle = 'rgba(0,0,0,0.62)';
     ctx.fillRect(x0, y0, boxW, boxH);
     ctx.drawImage(crop, x0 + pad, y0 + pad, plateW, plateH);
@@ -222,15 +238,42 @@
     fit(number || '-', maxTextW, 30 * unit, '700');
     ctx.fillText(number || '-', x0 + boxW - pad, y0 + pad + plateH + Math.round(34 * unit));
     ctx.fillStyle = line;
-    fit(verdict.text, maxTextW, 18 * unit, '600');
-    ctx.fillText(verdict.text, x0 + boxW - pad, y0 + pad + plateH + Math.round(54 * unit));
+    var label = shortLabel(res, v);
+    fit(label, maxTextW, 18 * unit, '600');
+    ctx.fillText(label, x0 + boxW - pad, y0 + pad + plateH + Math.round(54 * unit));
     ctx.restore();
+  }
+
+  /* The inset is small: it gets a short label, never the full sentence from the card. */
+  function shortLabel(res, v) {
+    if (!res.found) return '';
+    if (res.read && (res.read.minScore < UNSURE || (res.read.textLatin || '').length > 4)) return 'قراءة مش مؤكدة';
+    var state = v.state || 'no_read';
+    if (state === 'in_list') return 'في بياناتك';
+    if (state === 'not_in_list') return 'مش في بياناتك';
+    if (state === 'close') return (v.near && v.near.length) ? ('قريب من ' + v.near[0].digits) : 'قريب من رقم عندك';
+    if (state === 'no_list') return 'مفيش بيانات لسه';
+    return 'مقدرتش أقرأ';
   }
 
   function paintTexts(res, v, verdict) {
     el.result.classList.remove('hidden', 'ok', 'bad', 'warn');
     el.result.classList.add(verdict.cls);
     el.readText.textContent = res.read ? (res.read.textLatin || '-') : '-';
+    var len = res.read ? (res.read.textLatin || '').length : 0;
+    var shaky = !!(res.found && res.read && (res.read.minScore < UNSURE || len > 4));
+    el.readText.className = 'read' + (shaky ? ' shaky' : '');
+    if (shaky) {
+      el.unsure.classList.remove('hidden');
+      el.unsure.textContent = len > 4
+        ? 'البرنامج قرأ أرقام زيادة عن الطبيعي، فالقراءة مش مؤكدة. بص على القصاصة واقرأها بنفسك.'
+        : (res.read.minScore < GUESS
+          ? 'الرقم ده تخمين مش قراءة مضمونة. جرّب صورة أقرب وأوضح للوحة.'
+          : 'القراءة مش مؤكدة، راجع الرقم بنفسك قبل ما تعتمد عليه.');
+    } else {
+      el.unsure.classList.add('hidden');
+      el.unsure.textContent = '';
+    }
     el.verdictText.textContent = verdict.text;
     el.verdictText.className = 'verdict ' + verdict.cls;
     var bits = [];

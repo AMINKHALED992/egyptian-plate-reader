@@ -56,6 +56,8 @@
   .card.warn { border-color: #ecd39a; }
   .eyebrow { font-size: 0.76rem; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
   .read { font-size: 1.9rem; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+  .read.shaky { color: #8a5a00; }
+  .unsure { font-size: 0.92rem; font-weight: 600; color: #8a5a00; background: #fff6e0; border-radius: 8px; padding: 8px 10px; margin: 8px 0 0; }
   .verdict { font-size: 1.05rem; font-weight: 600; margin: 4px 0 0; }
   .verdict.ok { color: var(--ok); }
   .verdict.bad { color: var(--bad); }
@@ -103,6 +105,7 @@
   <div class="card hidden" id="result">
     <p class="eyebrow">الرقم المقروء</p>
     <p class="read" id="read-text">-</p>
+    <p class="unsure hidden" id="unsure-text"></p>
     <p class="verdict" id="verdict-text">-</p>
     <div class="plate-row">
       <canvas id="plate-canvas"></canvas>
